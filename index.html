@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="台股戰情室">
+<meta name="theme-color" content="#ffffff">
+<title>台股個人化分析儀錶板</title>
+<style>
+  body .nav{bottom:calc(18px + env(safe-area-inset-bottom));}
+  body .topbar{position:relative;}
+  .gear{position:absolute;right:58px;top:0;}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:300;padding:20px;}
+  .modal.show{display:flex;}
+  .m-card{background:#fff;border-radius:30px;padding:22px;width:100%;max-width:420px;max-height:90vh;overflow:auto;}
+  .m-card h3{font-size:1.1rem;margin-bottom:6px;}
+  .m-card p{font-size:.76rem;color:var(--muted);line-height:1.7;margin-bottom:8px;}
+  .m-card label{display:block;font-size:.74rem;font-weight:700;margin:12px 0 5px;}
+  .m-card input{width:100%;border:1.5px solid var(--gray);border-radius:16px;padding:12px 14px;font-size:16px;font-family:inherit;}
+  .m-card input:focus{outline:none;border-color:var(--dark);}
+  .m-row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+  .m-btn{flex:1;padding:12px;border:none;border-radius:999px;font-weight:700;font-size:.82rem;cursor:pointer;background:var(--lime);color:#2c3508;white-space:nowrap;}
+  .m-btn.dk{background:var(--dark);color:#fff;} .m-btn.gr{background:var(--gray);color:var(--dark);}
+  .m-msg{font-size:.76rem;margin-top:12px;color:var(--green);min-height:1.2em;font-weight:600;}
+  :root{
+    --bg:#e9e9eb;--white:#fff;--gray:#ececec;--gray2:#f4f4f5;
+    --dark:#272727;--lime:#cdd97c;--lime-soft:#f0f4da;--lav:#a9a1d6;--lav-soft:#e9e6f6;
+    --text:#222;--muted:#8a8a90;--red:#d9534f;--green:#5b7c1a;--amber:#a8730a;
+    --up:#e4574f;--down:#3f9b5b;
+    --hatch:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 2px,transparent 2px 8px);
+    --hatch-dark:repeating-linear-gradient(135deg,rgba(0,0,0,.08) 0 2px,transparent 2px 8px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{background:var(--bg);color:var(--text);min-height:100vh;font-family:'SF Pro Display','Noto Sans TC','PingFang TC','Segoe UI',system-ui,sans-serif;}
+  .app{max-width:580px;margin:0 auto;background:var(--white);min-height:100vh;padding:22px 18px 130px;position:relative;}
+  @media(min-width:640px){.app{margin:24px auto;border-radius:44px;min-height:calc(100vh - 48px);box-shadow:0 20px 60px rgba(0,0,0,.08);}}
+
+  /* Top bar */
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
+  .who{display:flex;align-items:center;gap:12px;}
+  .avatar{width:48px;height:48px;border-radius:50%;background:var(--dark);color:var(--lime);display:grid;place-items:center;font-size:1.3rem;}
+  .who small{display:block;font-size:.72rem;color:var(--muted);}
+  .who b{font-size:.95rem;font-weight:600;}
+  .circle-btn{width:48px;height:48px;border-radius:50%;border:none;display:grid;place-items:center;cursor:pointer;position:relative;background:var(--lav-soft);color:var(--dark);}
+  .circle-btn svg{width:20px;height:20px;}
+  .circle-btn .dot{position:absolute;top:8px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--dark);border:2px solid var(--white);}
+  .circle-btn.dark{background:var(--dark);color:#fff;}
+  h1.title{font-size:1.45rem;font-weight:500;letter-spacing:.3px;margin-bottom:14px;}
+  .date-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;}
+  .date-pill{display:inline-flex;align-items:center;gap:10px;background:var(--gray);border-radius:999px;padding:6px 18px 6px 6px;font-size:.84rem;font-weight:500;}
+  .date-pill i{width:34px;height:34px;border-radius:50%;background:var(--white);display:grid;place-items:center;}
+  .date-pill svg{width:17px;height:17px;}
+
+  /* Hero */
+  .hero{background:var(--dark);color:#fff;border-radius:30px;padding:22px 20px 18px;margin-bottom:12px;position:relative;overflow:hidden;}
+  .hero::after{content:'';position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:var(--hatch);opacity:.5;}
+  .hero h2{font-size:1.25rem;font-weight:500;line-height:1.4;position:relative;z-index:1;}
+  .hero p{font-size:.76rem;color:#b9b9bd;margin-top:6px;position:relative;z-index:1;}
+  .hero-foot{display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:10px;position:relative;z-index:1;}
+  .clock{display:flex;align-items:center;gap:7px;font-size:.74rem;color:#d4d4d8;}
+  .clock svg{width:15px;height:15px;}
+  .gen-btn{background:var(--lime);color:var(--dark);border:none;border-radius:999px;padding:13px 22px;font-size:.88rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .2s,opacity .2s;}
+  .gen-btn:hover{transform:translateY(-2px);}
+  .gen-btn:disabled{opacity:.65;cursor:not-allowed;transform:none;}
+
+  /* Progress (simple) */
+  .progress-wrap{background:var(--gray2);border-radius:26px;padding:14px 16px;margin-bottom:14px;display:none;}
+  .pg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .progress-title{font-size:.78rem;font-weight:600;}
+  .pg-pct{font-size:.78rem;font-weight:700;}
+  .pg-track{height:14px;border-radius:99px;background:var(--gray);overflow:hidden;}
+  .pg-fill{height:100%;width:0;border-radius:99px;background:var(--lime);background-image:var(--hatch-dark);transition:width .5s ease;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .mspin{width:11px;height:11px;border:2px solid rgba(0,0,0,.15);border-top-color:var(--dark);border-radius:50%;animation:spin .7s linear infinite;display:inline-block;}
+
+  /* Panes */
+  [data-pane]{display:none;}
+  body[data-tab="1"] [data-pane~="1"],
+  body[data-tab="2"] [data-pane~="2"],
+  body[data-tab="3"] [data-pane~="3"],
+  body[data-tab="4"] [data-pane~="4"]{display:block;}
+
+  /* Task cards */
+  .task{border-radius:30px;margin-bottom:12px;background:var(--bg-c);color:var(--fg-c);overflow:hidden;animation:rise .45s ease both;}
+  @keyframes rise{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+  .task-head{padding:20px 20px 16px;cursor:pointer;user-select:none;}
+  .task-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+  .task-title{font-size:1.15rem;font-weight:500;line-height:1.4;}
+  .task-right{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .task-tag{font-size:.72rem;font-weight:600;opacity:.8;}
+  .arrow{width:46px;height:46px;border-radius:50%;border:none;background:#fff;color:var(--dark);display:grid;place-items:center;cursor:pointer;transition:transform .3s;}
+  .arrow svg{width:18px;height:18px;}
+  .task.open .arrow{transform:rotate(90deg);}
+  .task-foot{display:flex;justify-content:space-between;align-items:center;margin-top:22px;gap:10px;}
+  .task-foot .clock{color:inherit;opacity:.85;}
+  .prio{font-size:.74rem;font-weight:600;padding:10px 18px;border-radius:999px;border:1.5px solid currentColor;background-image:var(--hatch);white-space:nowrap;}
+  .prio:empty{display:none;}
+  .task .sec-body{display:none;background:var(--white);color:var(--text);border-radius:22px;margin:0 8px 8px;padding:16px;}
+  .task.open .sec-body{display:block;}
+  .t-dark{--bg-c:var(--dark);--fg-c:#fff;}
+  .t-lime{--bg-c:var(--lime);--fg-c:#2c3508;}
+  .t-lav{--bg-c:var(--lav);--fg-c:#fff;}
+  .t-gray{--bg-c:var(--gray);--fg-c:var(--dark);}
+  .t-gray .prio,.t-lime .prio{background-image:var(--hatch-dark);}
+
+  .idle-state{text-align:center;padding:26px 14px;color:var(--muted);}
+  .idle-state .bi{font-size:2.2rem;margin-bottom:8px;}
+  .idle-state p{font-size:.84rem;line-height:1.7;}
+  .loading-state{text-align:center;padding:22px;}
+  .spinner{width:32px;height:32px;border:3px solid var(--gray);border-top-color:var(--dark);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 10px;}
+  .loading-txt{color:var(--muted);font-size:.8rem;font-weight:600;}
+  .skeleton{height:10px;border-radius:6px;margin:9px auto;background:linear-gradient(90deg,#f0f0f1,#e2e2e4,#f0f0f1);background-size:200% 100%;animation:shimmer 1.4s infinite;}
+  @keyframes shimmer{to{background-position:-200% 0;}}
+
+  /* ── Charts ── */
+  .up{color:var(--up);} .down{color:var(--down);} .flat{color:var(--muted);}
+  .cb{background:var(--gray2);border-radius:20px;padding:14px 14px 12px;margin-bottom:10px;}
+  .cb-t{font-size:.8rem;font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .cb-cap{font-size:.7rem;color:var(--muted);margin-top:9px;line-height:1.65;}
+  .chip{font-style:normal;font-size:.68rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--lime);color:#2c3508;white-space:nowrap;}
+  .chip.dk{background:var(--dark);color:#fff;} .chip.lv{background:var(--lav);color:#fff;}
+  .hero-stat{background:var(--dark);color:#fff;border-radius:22px;padding:16px 18px;margin-bottom:10px;position:relative;overflow:hidden;}
+  .hero-stat::after{content:'';position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:var(--hatch);opacity:.45;}
+  .hero-stat small{font-size:.72rem;color:#b9b9bd;}
+  .hs-num{font-size:2rem;font-weight:600;letter-spacing:.5px;margin:2px 0;font-variant-numeric:tabular-nums;}
+  .hs-chg{font-size:.88rem;font-weight:700;}
+  .hero-stat .up{color:#ff8a82;} .hero-stat .down{color:#7fd69a;}
+  .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+  .kt{background:var(--gray2);border-radius:20px;padding:13px 14px;}
+  .kt small{font-size:.7rem;color:var(--muted);display:block;}
+  .kt b{display:block;font-size:1.25rem;font-weight:600;margin:3px 0 2px;font-variant-numeric:tabular-nums;}
+  .kt span{font-size:.72rem;font-weight:600;}
+  .tip{background:var(--lime-soft);border-radius:18px;padding:12px 14px;font-size:.82rem;line-height:1.8;margin-top:2px;}
+  .tip.lv{background:var(--lav-soft);}
+
+  .db{display:flex;flex-direction:column;gap:9px;}
+  .db-row{display:grid;grid-template-columns:70px 1fr 70px;align-items:center;gap:8px;font-size:.76rem;}
+  .db-l{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .db-t{position:relative;height:16px;background:#e6e6e8;border-radius:8px;}
+  .db-z{position:absolute;left:50%;top:-2px;bottom:-2px;width:1.5px;background:#b9b9be;}
+  .db-b{position:absolute;top:2px;bottom:2px;border-radius:6px;}
+  .db-b.up{background:var(--up);} .db-b.down{background:var(--down);} .db-b.flat{background:#bbb;}
+  .db-v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
+
+  .cols{display:flex;gap:14px;height:130px;align-items:stretch;padding:0 6px;}
+  .col{flex:1;display:flex;flex-direction:column;align-items:center;}
+  .col-v{font-size:.72rem;font-weight:700;margin-bottom:4px;font-variant-numeric:tabular-nums;}
+  .col-bw{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;}
+  .col-b{width:70%;max-width:56px;border-radius:10px 10px 4px 4px;background:#d3d3d7;}
+  .col-b.hi{background:var(--dark);}
+  .col-l{font-size:.7rem;color:var(--muted);margin-top:6px;font-weight:600;}
+
+  .gauge{display:block;margin:0 auto;max-width:240px;width:100%;}
+  .g-zone{display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);font-weight:600;max-width:240px;margin:-2px auto 0;padding:0 6px;}
+
+  .donut-row{display:flex;align-items:center;gap:18px;}
+  .donut{width:118px;height:118px;flex-shrink:0;}
+  .legend{display:flex;flex-direction:column;gap:8px;font-size:.78rem;flex:1;}
+  .legend div{display:flex;align-items:center;gap:8px;}
+  .legend i{width:12px;height:12px;border-radius:4px;display:inline-block;}
+  .legend b{margin-left:auto;font-size:.9rem;}
+
+  .meter{display:flex;gap:6px;}
+  .m-seg{flex:1;text-align:center;padding:10px 4px;border-radius:14px;background:#e6e6e8;color:var(--muted);font-size:.78rem;font-weight:600;}
+  .m-seg.on{background:var(--dark);color:#fff;}
+  .dots{display:flex;gap:8px;}
+  .dots i{flex:1;height:14px;border-radius:7px;background:#e6e6e8;}
+  .dots i.on{background:var(--dark);}
+  .dots i.on.hot{background:var(--up);}
+
+  .stack{display:flex;height:38px;border-radius:14px;overflow:hidden;gap:3px;}
+  .stack div{display:grid;place-items:center;font-size:.76rem;font-weight:700;}
+  .batch-list{margin-top:10px;display:flex;flex-direction:column;gap:7px;}
+  .batch-list div{display:flex;gap:10px;align-items:flex-start;font-size:.78rem;line-height:1.6;}
+  .batch-list i{width:12px;height:12px;border-radius:4px;flex-shrink:0;margin-top:5px;}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;}
+  .chips span{background:var(--white);border-radius:999px;padding:6px 12px;font-size:.74rem;font-weight:600;}
+  .tl{display:flex;flex-direction:column;gap:8px;}
+  .tl div{display:flex;align-items:center;gap:10px;font-size:.78rem;}
+  .tl b{background:var(--dark);color:var(--lime);border-radius:999px;padding:4px 11px;font-size:.7rem;min-width:56px;text-align:center;}
+
+  .sb{display:grid;grid-template-columns:44px 1fr 26px;gap:8px;align-items:center;font-size:.74rem;margin:6px 0;}
+  .sb-t{height:10px;border-radius:6px;background:#e4e4e6;overflow:hidden;}
+  .sb-t i{display:block;height:100%;border-radius:6px;background:var(--lime);}
+  .sb-t i.rk{background:var(--dark);}
+  .sb b{text-align:right;}
+  .rank .sb{grid-template-columns:96px 1fr 30px;}
+
+  .pick{background:var(--gray2);border-radius:22px;padding:14px;margin-bottom:10px;}
+  .pick-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;}
+  .stock-tag{display:inline-block;padding:5px 14px;border-radius:999px;font-weight:700;font-size:.84rem;color:var(--lime);background:var(--dark);}
+  .price{font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums;}
+  .why{list-style:none;margin:10px 0 8px;display:flex;flex-direction:column;gap:5px;}
+  .why li{font-size:.8rem;line-height:1.6;padding-left:20px;position:relative;}
+  .why li::before{content:'✓';position:absolute;left:0;color:#5b7c1a;font-weight:800;}
+  .mini-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+  .mini{border-radius:14px;padding:9px 11px;font-size:.72rem;line-height:1.6;}
+  .mini.cat{background:var(--lime-soft);} .mini.rsk{background:var(--lav-soft);}
+  .tech{font-size:.74rem;color:#555;margin-top:8px;line-height:1.6;}
+  .range{margin:12px 4px 6px;}
+  .r-track{position:relative;height:8px;border-radius:5px;background:linear-gradient(90deg,var(--down),#d9d9dc 50%,var(--up));}
+  .r-pin{position:absolute;top:-6px;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--dark);transform:translateX(-50%);}
+  .r-lab{display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:8px;font-weight:600;}
+
+  .hrow{display:grid;grid-template-columns:50px 1fr 34px;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--gray);}
+  .hrow:last-child{border-bottom:none;}
+  .hc2{width:50px;height:50px;border-radius:50%;background:var(--gray2);display:grid;place-items:center;font-size:.7rem;font-weight:700;}
+  .hn2{font-size:.84rem;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .vc{font-size:.66rem;font-weight:800;padding:3px 10px;border-radius:999px;}
+  .vc-hold{background:var(--lime);color:#2c3508;} .vc-sell{background:var(--dark);color:#fff;} .vc-watch{background:var(--lav);color:#fff;}
+  .hbar{height:8px;border-radius:5px;background:#e4e4e6;margin:7px 0 5px;overflow:hidden;}
+  .hbar i{display:block;height:100%;border-radius:5px;}
+  .hr{font-size:.73rem;color:#666;line-height:1.55;}
+  .hs{font-size:.95rem;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;}
+
+  .adv{background:var(--lav-soft);border-radius:22px;padding:16px;margin-top:10px;}
+  .adv h4{font-size:1rem;margin-bottom:8px;}
+  .adv p{font-size:.84rem;line-height:1.95;}
+  .adv ul{list-style:none;margin:10px 0;display:flex;flex-direction:column;gap:6px;}
+  .adv li{background:#fff;border-radius:14px;padding:9px 13px;font-size:.78rem;font-weight:600;}
+  .adv .q{font-size:.78rem;color:#555;border-left:3px solid var(--dark);padding-left:11px;margin-top:10px;line-height:1.7;}
+
+  /* Fallback rendered text */
+  .content-block{line-height:1.95;font-size:.86rem;color:#2d2d31;}
+  .content-block h3{font-size:.95rem;margin:16px 0 6px;padding-bottom:5px;border-bottom:1.5px solid var(--gray);font-weight:700;}
+  .content-block strong{font-weight:700;background:linear-gradient(transparent 60%,var(--lime) 0);padding:0 2px;}
+  .content-block ul{padding-left:20px;margin:6px 0;}
+  .content-block p{margin:6px 0;}
+  .error-box{background:#fdeceb;border-radius:18px;padding:14px;color:var(--red);font-size:.82rem;line-height:1.7;}
+  .retry-btn{margin-top:9px;padding:8px 18px;background:var(--dark);color:#fff;border:none;border-radius:999px;cursor:pointer;font-size:.78rem;font-weight:700;}
+
+  /* Holdings pane */
+  .hold-card{background:var(--gray2);border-radius:30px;padding:18px;margin-bottom:12px;}
+  .hb-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;}
+  .hb-title{font-size:1rem;font-weight:600;display:flex;align-items:center;gap:10px;}
+  .count-pill{background:var(--lime);color:#2c3508;border-radius:999px;padding:3px 12px;font-size:.72rem;font-weight:700;}
+  .edit-link{font-size:.76rem;font-weight:600;cursor:pointer;padding:9px 16px;border-radius:999px;border:none;background:var(--dark);color:#fff;}
+  .holdings-tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:12px 8px;}
+  .hold{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;}
+  .hold .hc{width:60px;height:60px;border-radius:50%;background:var(--white);display:grid;place-items:center;font-size:.78rem;font-weight:700;transition:all .2s;}
+  .hold:hover .hc{background:var(--lime);transform:translateY(-3px);}
+  .hold .hn{font-size:.68rem;color:var(--muted);line-height:1.3;}
+  .edit-input{width:100%;background:var(--white);border:1.5px solid var(--gray);border-radius:18px;padding:12px 14px;color:var(--text);font-size:.83rem;margin-top:14px;resize:none;font-family:inherit;}
+  .edit-input:focus{outline:none;border-color:var(--dark);}
+  .save-btn{margin-top:8px;padding:10px 24px;background:var(--lime);color:#2c3508;border:none;border-radius:999px;font-weight:700;cursor:pointer;font-size:.82rem;}
+  .disclaimer{text-align:center;padding:18px 10px 4px;font-size:.7rem;color:var(--muted);line-height:1.7;}
+
+  /* Bottom nav */
+  .nav{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100;display:flex;gap:8px;padding:8px;background:var(--dark);border-radius:999px;box-shadow:0 14px 36px rgba(0,0,0,.28);}
+  .nb{height:50px;min-width:50px;border-radius:999px;border:none;background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;cursor:pointer;position:relative;transition:all .25s;font-family:inherit;}
+  .nb svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .nb span{display:none;font-size:.82rem;font-weight:700;white-space:nowrap;}
+  .nb.on{background:#fff;color:var(--dark);padding:0 20px;}
+  .nb.on span{display:inline;}
+  .nb.dot::after{content:'';position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--lime);border:2px solid var(--dark);}
+  .nb.on.dot::after{display:none;}
+</style>
+</head>
+<body data-tab="1">
+
+<div class="app">
+
+  <div class="topbar">
+    <div class="who">
+      <div class="avatar">📈</div>
+      <div><small>你好，投資人</small><b>我的台股戰情室</b></div>
+    </div>
+    <button class="circle-btn dark gear" onclick="openSettings()" title="API 設定">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+    </button>
+    <div class="modal" id="settingsModal" onclick="if(event.target===this)closeSettings()">
+      <div class="m-card">
+        <h3>⚙️ API 設定</h3>
+        <p>金鑰只會儲存在這支手機的瀏覽器中，不會上傳到任何其他地方。請到 console.anthropic.com 申請 API Key。</p>
+        <label>Anthropic API Key</label>
+        <input type="password" id="keyInput" placeholder="sk-ant-..." autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label>模型（一般不需修改）</label>
+        <input type="text" id="modelInput" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div class="m-msg" id="setMsg"></div>
+        <div class="m-row">
+          <button class="m-btn" onclick="saveSettings()">儲存</button>
+          <button class="m-btn gr" onclick="clearKey()">清除金鑰</button>
+          <button class="m-btn dk" onclick="closeSettings()">關閉</button>
+        </div>
+      </div>
+    </div>
+    <button class="circle-btn" onclick="setTab(4)" title="顧問總結">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a1.9 1.9 0 003.4 0"/></svg>
+      <span class="dot"></span>
+    </button>
+  </div>
+
+  <h1 class="title">今日台股分析</h1>
+
+  <div class="date-row">
+    <div class="date-pill">
+      <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></i>
+      <span id="dateBadge">—</span>
+    </div>
+    <button class="circle-btn dark" onclick="goEdit()" title="編輯持股">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4z"/></svg>
+    </button>
+  </div>
+
+  <div class="hero">
+    <h2>一鍵生成<br>今日台股分析報告</h2>
+    <p>即時搜尋市場資料 · 圖表化呈現 · 針對你的持股</p>
+    <div class="hero-foot">
+      <div class="clock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        約 2–3 分鐘
+      </div>
+      <button class="gen-btn" id="genBtn" onclick="startAnalysis()"><span>⚡</span> 立即生成</button>
+    </div>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="pg-head">
+      <div class="progress-title" id="pgLabel">準備中…</div>
+      <div class="pg-pct" id="pgPct">0%</div>
+    </div>
+    <div class="pg-track"><div class="pg-fill" id="pgFill"></div></div>
+  </div>
+
+  <!-- Holdings (tab 3) -->
+  <div class="hold-card" data-pane="3">
+    <div class="hb-top">
+      <div class="hb-title">我的持股 <span class="count-pill" id="countPill">0</span></div>
+      <button class="edit-link" onclick="toggleEdit()">編輯</button>
+    </div>
+    <div class="holdings-tags" id="holdingsTags"></div>
+    <div id="editArea" style="display:none">
+      <textarea class="edit-input" id="holdingsInput" rows="3" placeholder="例：0052 富邦科技ETF, 2330 台積電"></textarea>
+      <button class="save-btn" onclick="saveHoldings()">儲存</button>
+    </div>
+  </div>
+
+  <div id="dashboardSections" style="display:none">
+
+    <div class="task t-dark open" data-pane="1">
+      <div class="task-head" onclick="toggleSec(this)">
+        <div class="task-top">
+          <div class="task-title">今日大盤觀察</div>
+          <div class="task-right"><span class="task-tag">加權 · 量能 · 法人</span>
+            <button class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+        </div>
+        <div class="task-foot">
+          <div class="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>即時搜尋</div>
+          <div class="prio" data-kpi="tw"></div>
+        </div>
+      </div>
+      <div class="sec-body" id="sec-market"><div class="idle-state"><div class="bi">⏳</div><p>等待分析...</p></div></div>
+    </div>
+
+    <div class="task t-lime open" data-pane="1">
+      <div class="task-head" onclick="toggleSec(this)">
+        <div class="task-top">
+          <div class="task-title">國際情勢分析</div>
+          <div class="task-right"><span class="task-tag">美股 · Fed · 匯率</span>
+            <button class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+        </div>
+        <div class="task-foot">
+          <div class="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>即時搜尋</div>
+          <div class="prio" data-kpi="intl"></div>
+        </div>
+      </div>
+      <div class="sec-body" id="sec-global"><div class="idle-state"><div class="bi">⏳</div><p>等待分析...</p></div></div>
+    </div>
+
+    <div class="task t-lav open" data-pane="2">
+      <div class="task-head" onclick="toggleSec(this)">
+        <div class="task-top">
+          <div class="task-title">推薦潛力股<br>（3~5 檔）</div>
+          <div class="task-right"><span class="task-tag">評分 · 技術面 · 風險</span>
+            <button class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+        </div>
+        <div class="task-foot">
+          <div class="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>AI 彙整</div>
+          <div class="prio" data-kpi="picks"></div>
+        </div>
+      </div>
+      <div class="sec-body" id="sec-picks"><div class="idle-state"><div class="bi">⏳</div><p>等待分析...</p></div></div>
+    </div>
+
+    <div class="task t-gray open" data-pane="2">
+      <div class="task-head" onclick="toggleSec(this)">
+        <div class="task-top">
+          <div class="task-title">操作建議</div>
+          <div class="task-right"><span class="task-tag">買點 · 分批 · 停損</span>
+            <button class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+        </div>
+        <div class="task-foot">
+          <div class="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>AI 彙整</div>
+          <div class="prio" data-kpi="ops"></div>
+        </div>
+      </div>
+      <div class="sec-body" id="sec-ops"><div class="idle-state"><div class="bi">⏳</div><p>等待分析...</p></div></div>
+    </div>
+
+    <div class="task t-dark open" data-pane="3">
+      <div class="task-head" onclick="toggleSec(this)">
+        <div class="task-top">
+          <div class="task-title">我的持股健檢</div>
+          <div class="task-right"><span class="task-tag">持有 · 減碼 · 觀察</span>
+            <button class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+        </div>
+        <div class="task-foot">
+          <div class="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>逐檔診斷</div>
+          <div class="prio" data-kpi="holdings"></div>
+        </div>
+      </div>
+      <div class="sec-body" id="sec-holdings"><div class="idle-state"><div class="bi">⏳</div><p>等待分析...</p></div></div>
+    </div>
+
+    <div class="task t-lime open" data-pane="4">
+      <div class="task-head" onclick="toggleSec(this)">
+        <div class="task-top">
+          <div class="task-title">資深顧問總結</div>
+          <div class="task-right"><span class="task-tag">整體市場觀點</span>
+            <button class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></button></div>
+        </div>
+        <div class="task-foot">
+          <div class="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>AI 顧問</div>
+          <div class="prio" data-kpi="advisor"></div>
+        </div>
+      </div>
+      <div class="sec-body" id="sec-advisor"><div class="idle-state"><div class="bi">⏳</div><p>等待分析...</p></div></div>
+    </div>
+
+  </div>
+
+  <div id="idleBlock" data-pane="1 2 4">
+    <div class="hold-card"><div class="idle-state">
+      <div class="bi">🏦</div>
+      <p>點擊上方「立即生成」<br>AI 將用圖表整理今日台股重點</p>
+    </div></div>
+  </div>
+
+  <div class="disclaimer">⚠️ 本儀錶板分析內容由 AI 生成，僅供個人參考，不構成投資建議。<br>圖表配色採台股慣例：紅色＝上漲／買超，綠色＝下跌／賣超。</div>
+</div>
+
+<div class="nav" id="nav">
+  <button class="nb on" data-t="1" onclick="setTab(1)" title="大盤">
+    <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>大盤</span>
+  </button>
+  <button class="nb" data-t="2" onclick="setTab(2)" title="選股">
+    <svg viewBox="0 0 24 24"><polygon points="12 3 14.8 9 21 9.7 16.4 14 17.8 20.5 12 17.2 6.2 20.5 7.6 14 3 9.7 9.2 9"/></svg><span>選股</span>
+  </button>
+  <button class="nb" data-t="3" onclick="setTab(3)" title="持股">
+    <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/></svg><span>持股</span>
+  </button>
+  <button class="nb" data-t="4" onclick="setTab(4)" title="顧問">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg><span>顧問</span>
+  </button>
+</div>
+
+<script>
+document.getElementById('dateBadge').textContent = new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'});
+const todayStr = new Date().toLocaleDateString('zh-TW');
+
+let holdings = [
+  {ticker:'0052',  name:'富邦科技ETF'},
+  {ticker:'00929', name:'復華台灣科技優息'},
+  {ticker:'1101',  name:'台泥'},
+  {ticker:'1802',  name:'台玻'},
+  {ticker:'2344',  name:'華邦電'},
+  {ticker:'2615',  name:'萬海'},
+  {ticker:'2888',  name:'台新新光金'},
+  {ticker:'2888B', name:'台新新光辛特'},
+  {ticker:'2891',  name:'中信金'},
+  {ticker:'3037',  name:'欣興'},
+  {ticker:'6504',  name:'永彰'},
+  {ticker:'4938',  name:'和碩'},
+];
+
+function renderTags(){
+  document.getElementById('holdingsTags').innerHTML = holdings.map(h=>`<div class="hold"><div class="hc">${esc(h.ticker)}</div><div class="hn">${esc(h.name)}</div></div>`).join('');
+  document.getElementById('countPill').textContent = holdings.length + ' 檔';
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const N = v => (v===null||v===undefined||v===''||isNaN(Number(v)))?null:Number(v);
+const fmt = (n,d=0)=>Number(n).toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sg = (n,d=2)=>(n>0?'+':'')+fmt(n,d);
+const cl = n => n>0?'up':n<0?'down':'flat';
+const arrow = n => n>0?'▲':n<0?'▼':'–';
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const sleep = ms => new Promise(r=>setTimeout(r,(window.__needKey&&!getKey())?0:ms));
+
+// ── Settings / API key（僅存在本機瀏覽器）──────────────────────────────────────
+const MEM={};
+const store={
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return MEM[k]||null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ MEM[k]=v; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){ delete MEM[k]; } }
+};
+const getKey=()=>store.get('tw_ak')||'';
+const getModel=()=>store.get('tw_model')||'claude-sonnet-4-6';
+function openSettings(msg){
+  document.getElementById('keyInput').value=getKey();
+  document.getElementById('modelInput').value=getModel();
+  const m=document.getElementById('setMsg'); m.textContent=msg||''; m.style.color=msg?'#d9534f':'';
+  document.getElementById('settingsModal').classList.add('show');
+}
+function closeSettings(){ document.getElementById('settingsModal').classList.remove('show'); }
+function saveSettings(){
+  const k=document.getElementById('keyInput').value.trim(), m=document.getElementById('modelInput').value.trim();
+  if(k) store.set('tw_ak',k);
+  if(m) store.set('tw_model',m);
+  window.__needKey=false;
+  const el=document.getElementById('setMsg'); el.style.color=''; el.textContent='✓ 已儲存，關閉視窗後即可按「立即生成」';
+}
+function clearKey(){
+  store.del('tw_ak'); document.getElementById('keyInput').value='';
+  const el=document.getElementById('setMsg'); el.style.color=''; el.textContent='已清除金鑰';
+}
+
+// iPhone 主畫面圖示（動態產生）
+(function(){ try{
+  const c=document.createElement('canvas'); c.width=c.height=180; const g=c.getContext('2d');
+  g.fillStyle='#272727'; g.fillRect(0,0,180,180);
+  [[30,100,24,50,'#cdd97c'],[62,70,24,80,'#cdd97c'],[94,88,24,62,'#cdd97c'],[126,42,24,108,'#a9a1d6']].forEach(b=>{ g.fillStyle=b[4]; g.fillRect(b[0],b[1],b[2],b[3]); });
+  const l=document.createElement('link'); l.rel='apple-touch-icon'; l.href=c.toDataURL('image/png'); document.head.appendChild(l);
+}catch(e){} })();
+let uid=0;
+renderTags();
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+const KEY_TAB = {tw:1, intl:1, picks:2, ops:2, holdings:3, advisor:4};
+function setTab(n){
+  document.body.dataset.tab = n;
+  document.querySelectorAll('.nb').forEach(b=>{
+    const on = Number(b.dataset.t)===n;
+    b.classList.toggle('on', on);
+    if(on) b.classList.remove('dot');
+  });
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function markTabDot(key){
+  const t = KEY_TAB[key];
+  if(Number(document.body.dataset.tab) === t) return;
+  const b = document.querySelector(`.nb[data-t="${t}"]`);
+  if(b) b.classList.add('dot');
+}
+function toggleEdit(){
+  const a=document.getElementById('editArea'), shown=a.style.display!=='none';
+  a.style.display=shown?'none':'block';
+  if(!shown) document.getElementById('holdingsInput').value=holdings.map(h=>`${h.ticker} ${h.name}`).join(', ');
+}
+function goEdit(){
+  setTab(3);
+  const a=document.getElementById('editArea');
+  if(a.style.display==='none') toggleEdit();
+}
+function saveHoldings(){
+  holdings=document.getElementById('holdingsInput').value.split(',').map(s=>s.trim()).filter(Boolean).map(p=>{
+    const m=p.match(/^(\S+)\s*(.*)/); return m?{ticker:m[1],name:m[2]}:{ticker:p,name:''};
+  });
+  renderTags(); document.getElementById('editArea').style.display='none';
+}
+function toggleSec(hdr){ hdr.parentElement.classList.toggle('open'); }
+
+// ── Fallback markdown ─────────────────────────────────────────────────────────
+function md(t){
+  return esc(t||'')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^#{2,4} (.+)$/gm,'<h3>$1</h3>')
+    .replace(/^[-•] (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>)/gs, s=>'<ul>'+s+'</ul>')
+    .replace(/\n{2,}/g,'</p><p>')
+    .replace(/\n/g,'<br>');
+}
+
+// ═══════════════ Chart builders ═══════════════
+function cbox(title, inner, cap=''){
+  return `<div class="cb"><div class="cb-t">${title}</div>${inner}${cap?`<div class="cb-cap">${cap}</div>`:''}</div>`;
+}
+
+function divBars(items, unit='%', dec=2){
+  items = items.filter(i=>N(i.v)!==null);
+  if(!items.length) return '';
+  const mx = Math.max(...items.map(i=>Math.abs(i.v)))||1;
+  return '<div class="db">'+items.map(i=>{
+    const w = Math.abs(i.v)/mx*50, c = cl(i.v);
+    return `<div class="db-row"><div class="db-l">${esc(i.name)}</div><div class="db-t"><i class="db-z"></i><i class="db-b ${c}" style="width:${w}%;${i.v>=0?'left:50%':'right:50%'}"></i></div><div class="db-v ${c}">${sg(i.v,dec)}${unit}</div></div>`;
+  }).join('')+'</div>';
+}
+
+function lineChart(rec){
+  const id='lg'+(uid++), W=300, H=124, P=18;
+  const vs=rec.map(r=>r.c), mn=Math.min(...vs), mx=Math.max(...vs), rg=(mx-mn)||1;
+  const pts=rec.map((r,i)=>[P+i*(W-2*P)/(rec.length-1), 30+(1-(r.c-mn)/rg)*(H-62)]);
+  const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=line+` L${pts[pts.length-1][0].toFixed(1)} ${H-22} L${pts[0][0].toFixed(1)} ${H-22} Z`;
+  const up=vs[vs.length-1]>=vs[0], col=up?'#e4574f':'#3f9b5b';
+  const showAll=rec.length<=8;
+  const labs=pts.map((p,i)=>{
+    const isEdge=i===0||i===pts.length-1||vs[i]===mx||vs[i]===mn;
+    return (showAll||isEdge)?`<text x="${p[0].toFixed(1)}" y="${(p[1]-8).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#444">${fmt(vs[i])}</text>`:'';
+  }).join('');
+  const xl=pts.map((p,i)=>(showAll||i===0||i===pts.length-1)?`<text x="${p[0].toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="8.5" fill="#999">${esc(rec[i].d||'')}</text>`:'').join('');
+  const last=pts[pts.length-1];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="#fff" stroke="${col}" stroke-width="1.6"/>`).join('')}
+    <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.5" fill="${col}"/>${labs}${xl}</svg>`;
+}
+
+function colChart(cols){
+  const mx=Math.max(...cols.map(c=>c.v))||1;
+  return '<div class="cols">'+cols.map(c=>`<div class="col"><div class="col-v">${fmt(c.v)}</div><div class="col-bw"><div class="col-b ${c.hi?'hi':''}" style="height:${Math.max(6,c.v/mx*100)}%"></div></div><div class="col-l">${c.l}</div></div>`).join('')+'</div>';
+}
+
+function gauge(v, o={}){
+  v=clamp(v,0,100);
+  const th=Math.PI*(1-v/100), x=100+80*Math.cos(th), y=100-80*Math.sin(th);
+  const col=o.color||'#272727';
+  return `<svg class="gauge" viewBox="0 0 200 118">
+    <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#e1e1e4" stroke-width="16" stroke-linecap="round" pathLength="100"/>
+    <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" pathLength="100" stroke-dasharray="${v} 100"/>
+    <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#fff" stroke="${col}" stroke-width="4"/>
+    <text x="100" y="86" text-anchor="middle" font-size="30" font-weight="700" fill="#222">${o.big!=null?esc(o.big):Math.round(v)}</text>
+    <text x="100" y="106" text-anchor="middle" font-size="11" font-weight="600" fill="#8a8a90">${esc(o.small||'')}</text></svg>
+    <div class="g-zone"><span>${esc(o.left||'0')}</span><span>${esc(o.right||'100')}</span></div>`;
+}
+
+function donut(parts, center){
+  const total=parts.reduce((a,p)=>a+p.v,0)||1; let off=0;
+  const segs=parts.filter(p=>p.v>0).map(p=>{
+    const pct=p.v/total*100;
+    const s=`<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${p.color}" stroke-width="6.5" stroke-dasharray="${(pct-0.8).toFixed(2)} ${(100-pct+0.8).toFixed(2)}" stroke-dashoffset="${(25-off).toFixed(2)}"/>`;
+    off+=pct; return s;
+  }).join('');
+  return `<svg class="donut" viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="#e4e4e6" stroke-width="6.5"/>${segs}
+    <text x="21" y="22.5" text-anchor="middle" font-size="9" font-weight="700" fill="#222">${esc(center)}</text>
+    <text x="21" y="28" text-anchor="middle" font-size="3.6" fill="#8a8a90">檔持股</text></svg>`;
+}
+
+function meter(labels, active){
+  return '<div class="meter">'+labels.map((l,i)=>`<div class="m-seg ${i===active?'on':''}">${l}</div>`).join('')+'</div>';
+}
+function scoreBar(label, v, risk){
+  v=clamp(N(v)??0,0,10);
+  return `<div class="sb"><span>${label}</span><div class="sb-t"><i class="${risk?'rk':''}" style="width:${v*10}%"></i></div><b>${v}</b></div>`;
+}
+function rangeBar(price, sup, res){
+  price=N(price); sup=N(sup); res=N(res);
+  if(price===null||sup===null||res===null||res<=sup) return '';
+  const pos=clamp((price-sup)/(res-sup)*100,0,100);
+  return `<div class="range"><div class="r-track"><div class="r-pin" style="left:${pos}%"></div></div>
+    <div class="r-lab"><span>支撐 ${fmt(sup,1)}</span><span>現價 ${fmt(price,1)}</span><span>壓力 ${fmt(res,1)}</span></div></div>`;
+}
+
+// ═══════════════ Section renderers ═══════════════
+function setViz(id, html){ document.getElementById(id).innerHTML = `<div class="viz">${html}</div>`; }
+function setHtml(id, html){ document.getElementById(id).innerHTML=`<div class="content-block"><p>${html}</p></div>`; }
+function setKpi(k,t){ const el=document.querySelector(`[data-kpi="${k}"]`); if(el) el.textContent=t||''; }
+
+function renderMarket(d){
+  let h='';
+  const ix=d.index||{}, close=N(ix.close), chg=N(ix.change), pct=N(ix.changePct);
+  const dir = pct!==null?pct:chg;
+  if(close!==null){
+    h+=`<div class="hero-stat"><small>加權指數 ${esc(ix.date||'')}</small><div class="hs-num">${fmt(close,2)}</div>
+      <div class="hs-chg ${dir!==null?cl(dir):'flat'}">${dir!==null?arrow(dir):''} ${chg!==null?sg(chg,2):''} ${pct!==null?'（'+sg(pct,2)+'%）':''}</div></div>`;
+  }
+  const rec=(d.recent||[]).map(r=>({d:r.d,c:N(r.c)})).filter(r=>r.c!==null);
+  if(rec.length>=3) h+=cbox('近期走勢（收盤價）', lineChart(rec), '線往上＝近期走強，往下＝轉弱。');
+
+  const v=d.volume||{}, vt=N(v.today), v5=N(v.avg5), v20=N(v.avg20);
+  if(vt!==null){
+    const cols=[{l:'今日',v:vt,hi:true}]; if(v5!==null)cols.push({l:'5日均',v:v5}); if(v20!==null)cols.push({l:'20日均',v:v20});
+    let tag=''; if(v5){ const r=vt/v5; tag=r>=1.2?'放量':r<=0.8?'縮量':'量能持平'; }
+    h+=cbox('成交量（億元）'+(tag?`<em class="chip">${tag}</em>`:''), colChart(cols), '今日比平均高＝市場熱絡、資金積極；比平均低＝觀望氣氛濃。');
+  }
+  const ins=d.institutional||{};
+  const insItems=[{name:'外資',v:N(ins.foreign)},{name:'投信',v:N(ins.trust)},{name:'自營商',v:N(ins.dealer)}].filter(i=>i.v!==null);
+  if(insItems.length){
+    const tot=insItems.reduce((a,i)=>a+i.v,0);
+    h+=cbox(`三大法人買賣超（億元）<em class="chip ${tot>=0?'':'dk'}">合計 ${sg(tot,1)}</em>`, divBars(insItems,'億',1), '紅色＝買超（買進比賣出多，偏利多）；綠色＝賣超（偏利空）。');
+  }
+  const t=d.technical||{}, rsi=N(t.rsi);
+  if(rsi!==null){
+    const zone=rsi>=70?'偏熱，留意回檔':rsi<=30?'偏冷，可能反彈':'強弱中性';
+    const col=rsi>=70?'#e4574f':rsi<=30?'#3f9b5b':'#272727';
+    h+=cbox('市場溫度（RSI）'+(t.trend?`<em class="chip lv">${esc(t.trend)}</em>`:''), gauge(rsi,{color:col,small:zone,left:'0 超賣',right:'100 超買'}), 'RSI 低於30代表跌多了、容易反彈；高於70代表漲多了、短線容易拉回。');
+  }
+  const sec=(d.sectors||[]).map(s=>({name:s.name,v:N(s.pct)})).filter(s=>s.v!==null).sort((a,b)=>b.v-a.v);
+  if(sec.length) h+=cbox('強弱族群（漲跌幅）', divBars(sec,'%',2), '看資金今天集中在哪些產業。');
+  if(d.summary) h+=`<div class="tip">💡 ${esc(d.summary)}</div>`;
+  return h;
+}
+function kpiMarket(d){
+  const ix=d.index||{}, c=N(ix.close), p=N(ix.changePct);
+  return c!==null?`加權 ${fmt(c,0)}${p!==null?' '+arrow(p)+sg(Math.abs(p),2)+'%':''}`:'';
+}
+
+function renderGlobal(d){
+  let h='';
+  const fx=d.fx||{}, rate=N(fx.usdtwd), fxc=N(fx.changePct);
+  const fed=d.fed||{};
+  let tiles='';
+  if(rate!==null) tiles+=`<div class="kt"><small>美元兌台幣</small><b>${fmt(rate,2)}</b><span class="${fxc!==null?cl(fxc):'flat'}">${fxc!==null?arrow(fxc)+' '+sg(fxc,2)+'%':''} ${fxc!==null?(fxc>0?'台幣貶值':fxc<0?'台幣升值':''):''}</span></div>`;
+  if(fed.rate) tiles+=`<div class="kt"><small>Fed 目標利率</small><b style="font-size:1.05rem">${esc(fed.rate)}</b><span class="flat">${esc(fed.stance||'')}</span></div>`;
+  if(tiles) h+=`<div class="kpi-grid">${tiles}</div>`;
+
+  const us=(d.us||[]).map(s=>({name:s.name,v:N(s.pct)})).filter(s=>s.v!==null);
+  if(us.length) h+=cbox('美股昨夜漲跌幅', divBars(us,'%',2), '美股表現常影響台股開盤氣氛，尤其是費半（半導體）。');
+
+  if(fed.stance){
+    const s=String(fed.stance), idx=s.includes('鴿')?0:s.includes('鷹')?2:1;
+    h+=cbox('聯準會（Fed）立場', meter(['偏鴿 利多','中性','偏鷹 利空'],idx), (fed.note?esc(fed.note)+'<br>':'')+'偏鴿＝傾向降息、資金寬鬆，對股市較有利；偏鷹＝利率偏高，對股市較有壓力。');
+  }
+  const geo=d.geo||{}, lv=clamp(Math.round(N(geo.level)||0),0,5);
+  if(lv>0){
+    const hot=lv>=4?' hot':'';
+    h+=cbox(`地緣政治風險<em class="chip ${lv>=4?'dk':''}">${lv<=2?'低':lv===3?'中':'高'}</em>`, '<div class="dots">'+[1,2,3,4,5].map(i=>`<i class="${i<=lv?'on'+hot:''}"></i>`).join('')+'</div>', esc(geo.note||'燈號越滿，代表外在不確定性越高。'));
+  }
+  const cm=(d.commodities||[]).map(s=>({name:s.name,v:N(s.pct)})).filter(s=>s.v!==null);
+  if(cm.length) h+=cbox('原物料與報價', divBars(cm,'%',2), '油價、DRAM 報價等會影響相關產業的成本與獲利。');
+  if(d.summary) h+=`<div class="tip">💡 ${esc(d.summary)}</div>`;
+  return h;
+}
+function kpiGlobal(d){ const f=d.fed||{}; return f.stance?`Fed ${f.stance}`:''; }
+
+function renderPicks(d){
+  const picks=(d.picks||[]).filter(p=>p&&p.code);
+  if(!picks.length) return '';
+  let h='';
+  const rank=picks.map(p=>{
+    const s=p.scores||{}; const a=[N(s.momentum),N(s.fundamental),N(s.chips)].filter(x=>x!==null);
+    return {name:`${p.code} ${p.name||''}`, v:a.length?+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):0};
+  }).sort((a,b)=>b.v-a.v);
+  h+=cbox('綜合評分排行（滿分10）', '<div class="rank">'+rank.map(r=>`<div class="sb"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.name)}</span><div class="sb-t"><i style="width:${r.v*10}%"></i></div><b>${r.v}</b></div>`).join('')+'</div>', '綜合評分＝動能、基本面、籌碼三項平均，越高代表條件越完整。');
+  picks.forEach(p=>{
+    const s=p.scores||{}, pr=N(p.price);
+    h+=`<div class="pick"><div class="pick-h"><span class="stock-tag">${esc(p.code)} ${esc(p.name||'')}</span>${pr!==null?`<span class="price">${fmt(pr,2)}</span>`:''}</div>
+      ${scoreBar('動能',s.momentum)}${scoreBar('基本面',s.fundamental)}${scoreBar('籌碼',s.chips)}${scoreBar('風險',s.risk,true)}
+      ${rangeBar(p.price,p.support,p.resist)}
+      <ul class="why">${(p.reasons||[]).slice(0,3).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+      ${p.tech?`<div class="tech">📊 ${esc(p.tech)}</div>`:''}
+      <div class="mini-row">${p.catalyst?`<div class="mini cat">🚀 <b>催化劑</b><br>${esc(p.catalyst)}</div>`:''}${p.risk?`<div class="mini rsk">⚠️ <b>主要風險</b><br>${esc(p.risk)}</div>`:''}</div></div>`;
+  });
+  return h;
+}
+
+function renderOps(d){
+  let h='';
+  const sc=N(d.timingScore);
+  if(sc!==null){
+    h+=cbox('今日買進時機'+(d.timing?`<em class="chip">${esc(d.timing)}</em>`:''), gauge(sc,{small:d.timing||'',left:'觀望',right:'積極'}), esc(d.timingNote||'越往右越適合積極進場，越往左建議多看少做。'));
+  }
+  const bt=(d.batches||[]).map(b=>({label:b.label,pct:N(b.pct),cond:b.cond})).filter(b=>b.pct!==null&&b.pct>0);
+  if(bt.length){
+    const cols=['#272727','#a9a1d6','#cdd97c','#bdbdc2'], tc=['#fff','#fff','#2c3508','#222'];
+    h+=cbox('分批佈局（資金配置）',
+      `<div class="stack">${bt.map((b,i)=>`<div style="flex:${b.pct};background:${cols[i%4]};color:${tc[i%4]}">${b.pct}%</div>`).join('')}</div>
+       <div class="batch-list">${bt.map((b,i)=>`<div><i style="background:${cols[i%4]}"></i><span><b>${esc(b.label||'')}</b>　${esc(b.cond||'')}</span></div>`).join('')}</div>`,
+      '把資金分批投入，可以降低一次買在高點的風險。');
+  }
+  const sl=d.stopLoss||{}, si=N(sl.index);
+  let tiles='';
+  if(si!==null) tiles+=`<div class="kt"><small>大盤停損點</small><b>${fmt(si,0)}</b><span class="flat">跌破請提高警覺</span></div>`;
+  if(sl.stock) tiles+=`<div class="kt"><small>個股停損</small><b>${esc(sl.stock)}</b><span class="flat">自買進價起算</span></div>`;
+  if(tiles) h+=`<div class="kpi-grid">${tiles}</div>`+(sl.note?`<div class="tip lv">🛑 ${esc(sl.note)}</div><div style="height:10px"></div>`:'');
+  if((d.risks||[]).length) h+=cbox('需留意的風險', '<div class="chips">'+d.risks.map(r=>`<span>⚠️ ${esc(r)}</span>`).join('')+'</div>');
+  if((d.calendar||[]).length) h+=cbox('本週重要行事曆', '<div class="tl">'+d.calendar.map(c=>`<div><b>${esc(c.d||'')}</b><span>${esc(c.e||'')}</span></div>`).join('')+'</div>');
+  return h;
+}
+function kpiOps(d){ return d.timing?`建議${d.timing}`:''; }
+
+function verdictKey(v){ v=String(v||''); return v.includes('持')?'hold':(v.includes('減')||v.includes('賣'))?'sell':'watch'; }
+function renderHoldings(items){
+  if(!items.length) return '';
+  const cnt={hold:0,sell:0,watch:0};
+  items.forEach(i=>cnt[verdictKey(i.verdict)]++);
+  const label={hold:'持有',sell:'減碼',watch:'觀察'}, colr={hold:'#cdd97c',sell:'#272727',watch:'#a9a1d6'};
+  let h=cbox('持股體檢總覽',
+    `<div class="donut-row">${donut([{v:cnt.hold,color:colr.hold},{v:cnt.watch,color:colr.watch},{v:cnt.sell,color:colr.sell}], items.length)}
+     <div class="legend"><div><i style="background:${colr.hold}"></i>建議持有<b>${cnt.hold}</b></div><div><i style="background:${colr.watch}"></i>持續觀察<b>${cnt.watch}</b></div><div><i style="background:${colr.sell}"></i>考慮減碼<b>${cnt.sell}</b></div></div></div>`,
+    '健康分數越高，代表該檔近期基本面與盤面條件越好。');
+  h+='<div class="cb" style="padding:4px 14px">'+items.map(i=>{
+    const k=verdictKey(i.verdict), sc=clamp(Math.round(N(i.score)??50),0,100);
+    const tr=i.trend==='up'?'<span class="up">▲</span>':i.trend==='down'?'<span class="down">▼</span>':'<span class="flat">–</span>';
+    return `<div class="hrow"><div class="hc2">${esc(i.code)}</div><div><div class="hn2">${esc(i.name||'')} ${tr}<span class="vc vc-${k}">${label[k]}</span></div>
+      <div class="hbar"><i style="width:${sc}%;background:${colr[k]}"></i></div><div class="hr">${esc(i.reason||'')}</div></div><div class="hs">${sc}</div></div>`;
+  }).join('')+'</div>';
+  return h;
+}
+
+function renderAdvisor(d){
+  const st=N(d.stance); let h='';
+  if(st!==null){
+    const lab=st<35?'偏空':st<65?'中性':'偏多';
+    h+=cbox('顧問多空指數', gauge(st,{small:lab,left:'偏空',right:'偏多'}), '0＝極度悲觀，100＝極度樂觀，僅代表顧問對目前盤勢的綜合判斷。');
+  }
+  h+=`<div class="adv">${d.headline?`<h4>${esc(d.headline)}</h4>`:''}${d.text?`<p>${esc(d.text)}</p>`:''}
+    ${(d.points||[]).length?'<ul>'+d.points.map(p=>`<li>📌 ${esc(p)}</li>`).join('')+'</ul>':''}
+    ${d.quote?`<div class="q">${esc(d.quote)}</div>`:''}</div>`;
+  return h;
+}
+
+// ── Loading / error ───────────────────────────────────────────────────────────
+function setLoading(id, msg='AI 正在分析...'){
+  document.getElementById(id).innerHTML=`<div class="loading-state"><div class="spinner"></div><div class="loading-txt">${msg}</div><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:70%"></div></div>`;
+}
+function setErr(id, msg, retryFn){
+  document.getElementById(id).innerHTML=`<div class="error-box">❌ 分析失敗<br><small style="word-break:break-all;">${esc(msg)}</small><br><button class="retry-btn" onclick="(${retryFn.toString()})()">🔄 重試</button></div>`;
+}
+
+// ── Simple progress (no status labels) ────────────────────────────────────────
+const STEP_LABEL={tw:'搜尋台股大盤',intl:'搜尋國際市場',picks:'挑選潛力股',ops:'擬定操作建議',holdings:'診斷我的持股',advisor:'撰寫顧問總結'};
+let doneSet=new Set();
+function updateProgress(){
+  const pct=Math.round(doneSet.size/6*100);
+  document.getElementById('pgFill').style.width=pct+'%';
+  document.getElementById('pgPct').textContent=pct+'%';
+}
+function stepRun(k){ document.getElementById('pgLabel').textContent='正在'+STEP_LABEL[k]+'…'; }
+function stepOk(k){ doneSet.add(k); markTabDot(k); updateProgress(); }
+function stepErr(k){ doneSet.add(k); updateProgress(); }
+function initSteps(){
+  doneSet=new Set();
+  document.getElementById('pgFill').style.width='0%';
+  document.getElementById('pgPct').textContent='0%';
+  document.getElementById('pgLabel').textContent='準備中…';
+  Object.keys(KEY_TAB).forEach(k=>setKpi(k,''));
+}
+
+// ── Claude API ────────────────────────────────────────────────────────────────
+async function callClaude(messages, useSearch=false){
+  const body = {
+    model:'claude-sonnet-4-20250514',
+    max_tokens:1000,
+    system:`你是擁有20年經驗的台灣資深股市分析師，專精台股基本面、技術面與籌碼分析。
+請用繁體中文回答。今日日期：${todayStr}。當要求輸出 JSON 時，只輸出單一 JSON 物件，不加 markdown、不加任何說明文字。`,
+    messages
+  };
+  if(useSearch) body.tools=[{type:'web_search_20250305',name:'web_search'}];
+  const key=getKey();
+  if(!key && window.__needKey){ openSettings('請先輸入 API 金鑰'); throw new Error('尚未設定 API 金鑰，請點右上角齒輪輸入'); }
+  const headers={'Content-Type':'application/json'};
+  if(key){
+    headers['x-api-key']=key;
+    headers['anthropic-version']='2023-06-01';
+    headers['anthropic-dangerous-direct-browser-access']='true';
+  }
+  body.model=getModel();
+  let res;
+  try{
+    res = await fetch('https://api.anthropic.com/v1/messages',{method:'POST', headers, body:JSON.stringify(body)});
+  }catch(e){
+    if(!key){ window.__needKey=true; openSettings('請先輸入 API 金鑰'); throw new Error('無法連線：請點右上角齒輪設定 API 金鑰'); }
+    throw new Error('網路連線失敗，請檢查網路後重試');
+  }
+  const data = await res.json().catch(()=>({}));
+  if(res.status===401 || res.status===403 || /api[-_ ]?key|authentication|x-api-key/i.test((data.error&&data.error.message)||'')){
+    window.__needKey=!key;
+    openSettings(key?'金鑰無效，請重新輸入':'請先輸入 API 金鑰');
+    throw new Error(key?'API 金鑰無效或無權限':'尚未設定 API 金鑰，請點右上角齒輪輸入');
+  }
+  if(!res.ok || data.error) throw new Error(data.error?.message || `HTTP ${res.status}`);
+  const text = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+  if(!text) throw new Error('回應內容為空，請稍後重試');
+  return text;
+}
+function parseJSON(t){
+  if(!t) return null;
+  let s=t.replace(/```json|```/g,'');
+  const a=s.indexOf('{'), b=s.lastIndexOf('}');
+  if(a<0||b<=a) return null;
+  s=s.slice(a,b+1);
+  try{ return JSON.parse(s); }catch(e){
+    try{ return JSON.parse(s.replace(/,\s*([}\]])/g,'$1')); }catch(e2){ return null; }
+  }
+}
+async function callJSON(messages, useSearch=false){
+  let last='';
+  for(let i=0;i<2;i++){
+    last = await callClaude(messages, useSearch);
+    const j = parseJSON(last);
+    if(j) return j;
+    await sleep(800);
+  }
+  return {__raw:last};
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let ctx = { tw:'', intl:'' };
+const hStr = () => holdings.map(h=>`${h.ticker}${h.name}`).join('、');
+const ctxStr = d => d.__raw ? d.__raw : JSON.stringify(d);
+
+// ── Phase 1: data gathering WITH web_search ───────────────────────────────────
+async function fetchTW(){
+  stepRun('tw'); setLoading('sec-market','🔍 搜尋台股大盤資料...');
+  try {
+    const d = await callJSON([{role:'user',content:
+`請搜尋今日（${todayStr}）台股大盤最新資料，只輸出一個 JSON 物件，格式：
+{"index":{"date":"MM/DD","close":收盤指數,"change":漲跌點數,"changePct":漲跌幅百分比},
+"recent":[{"d":"MM/DD","c":收盤指數}（最近7個交易日，由舊到新）],
+"volume":{"today":今日成交金額億元,"avg5":5日均量億元,"avg20":20日均量億元},
+"institutional":{"foreign":外資買賣超億元,"trust":投信買賣超億元,"dealer":自營商買賣超億元},
+"technical":{"rsi":RSI(14)數字,"trend":"多頭或盤整或空頭"},
+"sectors":[{"name":"族群","pct":漲跌幅百分比}（最多6個強弱族群）],
+"summary":"30字內白話總結今日盤勢"}
+買超為正、賣超為負，數字不要加單位或逗號，查不到填 null。`}], true);
+    ctx.tw = ctxStr(d);
+    if(d.__raw){ setHtml('sec-market', md(d.__raw)); }
+    else { setViz('sec-market', renderMarket(d)); setKpi('tw', kpiMarket(d)); }
+    stepOk('tw');
+  } catch(e) {
+    stepErr('tw');
+    setErr('sec-market', e.message, async()=>{ await fetchTW(); });
+    ctx.tw = '台股資料取得失敗，請根據一般市場知識回答。';
+  }
+}
+
+async function fetchIntl(){
+  stepRun('intl'); setLoading('sec-global','🔍 搜尋國際市場資料...');
+  try {
+    const d = await callJSON([{role:'user',content:
+`請搜尋最新國際市場資料，只輸出一個 JSON 物件，格式：
+{"us":[{"name":"道瓊","pct":漲跌幅},{"name":"S&P500","pct":漲跌幅},{"name":"那斯達克","pct":漲跌幅},{"name":"費半","pct":漲跌幅}],
+"fx":{"usdtwd":美元兌台幣匯率,"changePct":漲跌幅百分比},
+"fed":{"rate":"目標利率區間文字","stance":"偏鴿或中性或偏鷹","note":"20字內重點"},
+"geo":{"level":風險等級1到5整數,"note":"25字內重點"},
+"commodities":[{"name":"WTI原油","pct":漲跌幅},{"name":"黃金","pct":漲跌幅},{"name":"DRAM現貨","pct":漲跌幅}],
+"summary":"40字內白話說明對台股的影響"}
+數字不要加單位，查不到填 null。`}], true);
+    ctx.intl = ctxStr(d);
+    if(d.__raw){ setHtml('sec-global', md(d.__raw)); }
+    else { setViz('sec-global', renderGlobal(d)); setKpi('intl', kpiGlobal(d)); }
+    stepOk('intl');
+  } catch(e) {
+    stepErr('intl');
+    setErr('sec-global', e.message, async()=>{ await fetchIntl(); });
+    ctx.intl = '國際市場資料取得失敗，請根據一般市場知識回答。';
+  }
+}
+
+// ── Phase 2: analysis WITHOUT web_search (uses ctx) ──────────────────────────
+function ctxMsg(){
+  return `以下是今日最新市場資料，請根據此進行分析：
+
+【台股大盤資料】
+${ctx.tw}
+
+【國際市場資料】
+${ctx.intl}`;
+}
+const ACK = {role:'assistant', content:'已收到今日市場資料，我將根據這些資訊進行分析。'};
+
+async function analyzePicks(){
+  stepRun('picks'); setLoading('sec-picks','🎯 分析推薦潛力股...');
+  try {
+    const d = await callJSON([
+      {role:'user', content: ctxMsg()}, ACK,
+      {role:'user', content:
+`根據以上資料，推薦4檔近期具上漲潛力的台股（排除我已持有的：${hStr()}），只輸出 JSON：
+{"picks":[{"code":"代號","name":"名稱","price":最新價或null,"support":支撐價或null,"resist":壓力價或null,
+"scores":{"momentum":動能0到10整數,"fundamental":基本面0到10,"chips":籌碼0到10,"risk":風險0到10（越高越危險）},
+"reasons":["理由(18字內)","理由","理由"],"tech":"技術面觀察25字內","catalyst":"潛在催化劑20字內","risk":"主要風險20字內"}]}
+price、support、resist 除非資料中有明確數字，否則一律填 null，不要猜測。`}
+    ]);
+    if(d.__raw || !(d.picks||[]).length){ setHtml('sec-picks', md(d.__raw||'未取得推薦結果')); }
+    else { setViz('sec-picks', renderPicks(d)); setKpi('picks', `${d.picks.length} 檔推薦`); }
+    stepOk('picks');
+  } catch(e) {
+    stepErr('picks');
+    setErr('sec-picks', e.message, async()=>{ await analyzePicks(); });
+  }
+}
+
+async function analyzeOps(){
+  stepRun('ops'); setLoading('sec-ops','⚙️ 生成操作建議...');
+  try {
+    const d = await callJSON([
+      {role:'user', content: ctxMsg()}, ACK,
+      {role:'user', content:
+`根據以上資料提供今日操作建議，只輸出 JSON：
+{"timing":"積極或保守或觀望","timingScore":0到100整數（越高越適合積極進場）,"timingNote":"25字內理由",
+"batches":[{"label":"第一批","pct":資金百分比整數,"cond":"進場條件20字內"},{"label":"第二批","pct":整數,"cond":"條件"},{"label":"第三批","pct":整數,"cond":"條件"}],
+"stopLoss":{"index":大盤停損點位數字或null,"stock":"個股停損比例，例如 -8%","note":"20字內說明"},
+"risks":["風險事件1","風險事件2","風險事件3"],
+"calendar":[{"d":"MM/DD","e":"事件15字內"}（最多4筆）]}
+batches 的 pct 合計須為100。`}
+    ]);
+    if(d.__raw){ setHtml('sec-ops', md(d.__raw)); }
+    else { setViz('sec-ops', renderOps(d)); setKpi('ops', kpiOps(d)); }
+    stepOk('ops');
+  } catch(e) {
+    stepErr('ops');
+    setErr('sec-ops', e.message, async()=>{ await analyzeOps(); });
+  }
+}
+
+async function analyzeHoldings(){
+  stepRun('holdings'); setLoading('sec-holdings','🔬 分析持股健檢...');
+  try {
+    const items=[];
+    for(let i=0;i<holdings.length;i+=6){
+      const chunk=holdings.slice(i,i+6).map(h=>`${h.ticker}${h.name}`).join('、');
+      const d = await callJSON([
+        {role:'user', content: ctxMsg()}, ACK,
+        {role:'user', content:
+`請依今日盤面，逐檔健檢以下持股：${chunk}
+只輸出 JSON，每一檔都要有：
+{"items":[{"code":"代號","name":"名稱","verdict":"持有或減碼或觀察","score":健康分數0到100整數,"trend":"up或flat或down","reason":"結合今日盤面的一句話，20字內"}]}`}
+      ]);
+      if(d.items) items.push(...d.items.filter(x=>x&&x.code));
+      else if(d.__raw && i===0 && holdings.length<=6){ setHtml('sec-holdings', md(d.__raw)); stepOk('holdings'); return; }
+      if(i+6<holdings.length) await sleep(1000);
+    }
+    if(!items.length) throw new Error('未取得持股分析結果，請重試');
+    setViz('sec-holdings', renderHoldings(items));
+    const c={hold:0,sell:0,watch:0}; items.forEach(x=>c[verdictKey(x.verdict)]++);
+    setKpi('holdings', `持有${c.hold}·觀察${c.watch}·減碼${c.sell}`);
+    stepOk('holdings');
+  } catch(e) {
+    stepErr('holdings');
+    setErr('sec-holdings', e.message, async()=>{ await analyzeHoldings(); });
+  }
+}
+
+async function analyzeAdvisor(){
+  stepRun('advisor'); setLoading('sec-advisor','👔 生成顧問總結...');
+  try {
+    const d = await callJSON([
+      {role:'user', content: ctxMsg()}, ACK,
+      {role:'user', content:
+`以資深投資顧問口吻，針對持有 ${hStr()} 的投資人做總結，只輸出 JSON：
+{"stance":多空指數0到100整數（0極度偏空，100極度偏多）,"headline":"15字內標題","text":"150字內白話分析，涵蓋大趨勢位置、主線邏輯與整體策略","points":["重點1(15字內)","重點2","重點3"],"quote":"一句核心投資格言"}`}
+    ]);
+    if(d.__raw){ setHtml('sec-advisor', md(d.__raw)); }
+    else { setViz('sec-advisor', renderAdvisor(d)); if(N(d.stance)!==null) setKpi('advisor', `多空指數 ${Math.round(d.stance)}`); }
+    stepOk('advisor');
+  } catch(e) {
+    stepErr('advisor');
+    setErr('sec-advisor', e.message, async()=>{ await analyzeAdvisor(); });
+  }
+}
+
+// ── Orchestrator ──────────────────────────────────────────────────────────────
+async function startAnalysis(){
+  const btn=document.getElementById('genBtn');
+  btn.disabled=true;
+  btn.innerHTML='<div class="mspin" style="width:15px;height:15px;border-width:2px;"></div> 分析中...';
+
+  ctx={tw:'',intl:''};
+  initSteps();
+  document.getElementById('idleBlock').style.display='none';
+  document.getElementById('dashboardSections').style.display='block';
+  document.getElementById('progressWrap').style.display='block';
+
+  await fetchTW();      await sleep(2000);
+  await fetchIntl();    await sleep(2000);
+  await analyzePicks(); await sleep(1500);
+  await analyzeOps();   await sleep(1500);
+  await analyzeHoldings(); await sleep(1500);
+  await analyzeAdvisor();
+
+  document.getElementById('pgLabel').textContent='分析完成';
+  setTimeout(()=>{ document.getElementById('progressWrap').style.display='none'; }, 1200);
+  btn.disabled=false;
+  btn.innerHTML='<span>🔄</span> 重新生成';
+}
+</script>
+</body>
+</html>
