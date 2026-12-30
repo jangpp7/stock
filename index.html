@@ -511,11 +511,16 @@ const store={
 };
 const PROV={
   groq:{url:'https://api.groq.com/openai/v1/chat/completions',model:'groq/compound',gap:3000,keyUrl:'console.groq.com/keys',ph:'gsk_...'},
-  gemini:{url:'https://generativelanguage.googleapis.com/v1beta/models/',model:'gemini-2.5-flash',gap:6500,keyUrl:'aistudio.google.com/apikey',ph:'AIza...'}
+  gemini:{url:'https://generativelanguage.googleapis.com/v1beta/models/',model:'gemini-3.5-flash-lite',gap:6500,keyUrl:'aistudio.google.com/apikey',ph:'AIza...'}
 };
+const GEMINI_FB=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
 const getProv=()=>{ const p=store.get('tw_prov'); return PROV[p]?p:'groq'; };
 const getKey=(p=getProv())=>store.get('tw_key_'+p)||'';
-const getModel=(p=getProv())=>store.get('tw_model_'+p)||PROV[p].model;
+const getModel=(p=getProv())=>{
+  const m=store.get('tw_model_'+p);
+  if(m && !(p==='gemini' && /^gemini-(1|2)\./.test(m))) return m;   // 舊版 Gemini 模型已停用，自動改用新版
+  return PROV[p].model;
+};
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=s=>{ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return decodeURIComponent(escape(atob(s))); };
 
@@ -523,7 +528,8 @@ function onProv(){
   const p=document.getElementById('provSel').value, c=PROV[p];
   const ki=document.getElementById('keyInput'); ki.value=getKey(p); ki.placeholder=c.ph;
   const mi=document.getElementById('modelInput'); mi.value=getModel(p); mi.placeholder=c.model;
-  document.getElementById('keyHint').innerHTML='免費申請金鑰：<a href="https://'+c.keyUrl+'" target="_blank" rel="noopener">'+c.keyUrl+'</a>';
+  document.getElementById('keyHint').innerHTML='免費申請金鑰：<a href="https://'+c.keyUrl+'" target="_blank" rel="noopener">'+c.keyUrl+'</a>'
+    +(p==='gemini'?'<br>Gemini 免費版通常不能聯網搜尋，此時會改用證交所與匯率公開資料；要完整即時資訊請用 Groq。':'');
 }
 function openSettings(msg, ok){
   document.getElementById('provSel').value=getProv();
@@ -706,6 +712,7 @@ function rangeBar(price, sup, res){
 function setViz(id, html){ document.getElementById(id).innerHTML = `<div class="viz">${html}</div>`; }
 function setHtml(id, html){ document.getElementById(id).innerHTML=`<div class="content-block"><p>${html}</p></div>`; }
 function setKpi(k,t){ const el=document.querySelector(`[data-kpi="${k}"]`); if(el) el.textContent=t||''; }
+const NOLIVE_NOTE='<div class="tip lv" style="margin-top:10px">ℹ️ 此次未連網搜尋，僅採用證交所與匯率公開資料；沒有依據的欄位不顯示。要完整即時資訊，請到右上角齒輪改用 Groq。</div>';
 
 function renderMarket(d){
   let h='';
@@ -894,6 +901,8 @@ function parseWait(res,data){
   if(d){ const n=parseFloat(d.retryDelay); if(n>0) return n; }
   return 8;
 }
+function searchOffError(){ window.__searchOff=true; const e=new Error('SEARCH_OFF'); e.code='SEARCH_OFF'; return e; }
+
 async function callClaude(messages, useSearch=false){
   const p=getProv(), key=getKey(p);
   if(!key || window.__needKey){
@@ -901,12 +910,14 @@ async function callClaude(messages, useSearch=false){
     openSettings('請先設定免費 API 金鑰');
     throw new Error('尚未設定或無效的 API 金鑰，請點右上角齒輪設定');
   }
-  const model=getModel(p);
+  if(useSearch && p==='gemini' && window.__searchOff) throw searchOffError();
+  let model=getModel(p);
+  const tried=new Set();
   const sys=`你是擁有20年經驗的台灣資深股市分析師，專精台股基本面、技術面與籌碼分析。請用繁體中文回答。今日日期：${todayStr}。當要求輸出 JSON 時，只輸出單一 JSON 物件，不加 markdown、不加任何說明文字。`+(useSearch?'請務必使用聯網搜尋取得最新資料。':'請直接根據提供的資料分析，不要使用任何搜尋工具。');
-  let search = useSearch && !(p==='gemini' && window.__searchOff);
+  const search = useSearch;
   let thinkOff = true;
 
-  for(let attempt=0; attempt<5; attempt++){
+  for(let attempt=0; attempt<6; attempt++){
     await throttle(PROV[p].gap);
     let res, data;
     try{
@@ -918,7 +929,7 @@ async function callClaude(messages, useSearch=false){
         const body={systemInstruction:{parts:[{text:sys}]},
           contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),
           generationConfig:{temperature:0.3,maxOutputTokens:2500}};
-        if(thinkOff) body.generationConfig.thinkingConfig={thinkingBudget:0};
+        if(thinkOff && /^gemini-2\.5/.test(model)) body.generationConfig.thinkingConfig={thinkingBudget:0};
         if(search) body.tools=[{google_search:{}}]; else body.generationConfig.responseMimeType='application/json';
         res = await fetch(PROV.gemini.url+encodeURIComponent(model)+':generateContent',{method:'POST',
           headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
@@ -941,13 +952,25 @@ async function callClaude(messages, useSearch=false){
       if(!text) throw new Error('回應內容為空，請稍後重試');
       return text;
     }
-    if(res.status===401 || (p==='gemini'&&res.status===403) || /api key not valid|api_key_invalid|invalid api key|invalid_api_key/i.test(msg)){
+
+    // 模型已停用／不存在 → 自動換下一個可用模型
+    if(p==='gemini' && (res.status===404 || /no longer available|is not found|deprecated|retired|not supported for generatecontent/i.test(msg))){
+      tried.add(model);
+      const next=GEMINI_FB.find(m=>!tried.has(m));
+      if(next){ model=next; continue; }
+      throw new Error('這個 Gemini 模型已無法使用，請到右上角齒輪把模型改成 gemini-3.5-flash-lite');
+    }
+    // 免費方案不支援聯網搜尋 → 通知上層改用無搜尋流程
+    if(p==='gemini' && search && [400,403,404,429].includes(res.status) &&
+       (/ground|search|tool|billing|paid|free tier|limit:\s*0|not supported|not available/i.test(msg) || (res.status===429 && attempt>=1))){
+      throw searchOffError();
+    }
+    if(res.status===401 || /api key not valid|api_key_invalid|invalid api key|invalid_api_key|api key expired/i.test(msg) || (p==='gemini' && res.status===403)){
       window.__needKey=true; openSettings('金鑰無效，請重新輸入');
       throw new Error('API 金鑰無效或無權限，請點右上角齒輪重新輸入');
     }
     if(p==='gemini' && res.status===400 && /thinking/i.test(msg) && thinkOff){ thinkOff=false; continue; }
     if(res.status===429){
-      if(p==='gemini' && search && (attempt>=1 || /limit:\s*0/i.test(msg))){ search=false; window.__searchOff=true; continue; }
       if(/per day|daily|\bRPD\b|\bTPD\b/i.test(msg)) throw new Error('今日免費額度已用完，請明天再試，或到設定改用另一個 AI 服務');
       const w=parseWait(res,data);
       if(w>75) throw new Error('免費額度已達上限，約需等待 '+Math.ceil(w/60)+' 分鐘後再試');
@@ -980,29 +1003,77 @@ async function callJSON(messages, useSearch=false){
   }
   return {__raw:last};
 }
+// 先嘗試聯網搜尋；若此服務免費版不支援，改用「無搜尋」版提示詞
+async function callData(build){
+  if(!(getProv()==='gemini' && window.__searchOff)){
+    try{ const d=await callJSON(build(true), true); return {d:d, live:true}; }
+    catch(e){ if(e.code!=='SEARCH_OFF') throw e; }
+  }
+  const d=await callJSON(build(false), false);
+  return {d:d, live:false};
+}
+
+// ── 免費公開資料（證交所 OpenAPI、匯率）──────────────────────────────────────
+async function fetchJSONT(url, ms=9000){
+  const ac=new AbortController(); const t=setTimeout(()=>ac.abort(), ms);
+  try{ const r=await fetch(url,{signal:ac.signal}); if(!r.ok) return null; return await r.json(); }
+  catch(e){ return null; }
+  finally{ clearTimeout(t); }
+}
+async function getOfficial(){
+  if(window.__off) return window.__off;
+  const d0=new Date(Date.now()-12*864e5).toISOString().slice(0,10);
+  const [mk,inst1,inst2,sec,fx]=await Promise.all([
+    fetchJSONT('https://openapi.twse.com.tw/v1/exchangeReport/FMTQIK'),
+    fetchJSONT('https://openapi.twse.com.tw/v1/fund/BFI82U'),
+    fetchJSONT('https://openapi.twse.com.tw/v1/exchangeReport/BFI82U'),
+    fetchJSONT('https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX'),
+    fetchJSONT('https://api.frankfurter.dev/v1/'+d0+'..?base=USD&symbols=TWD')
+  ]);
+  const tw={}, inst=(Array.isArray(inst1)&&inst1.length)?inst1:inst2;
+  if(Array.isArray(mk)&&mk.length) tw['每日市場成交資訊_最近10日']=mk.slice(-10);
+  if(Array.isArray(inst)&&inst.length) tw['三大法人買賣金額']=inst;
+  if(Array.isArray(sec)&&sec.length){
+    const rows=sec.filter(r=>JSON.stringify(r).indexOf('類指數')>=0).slice(0,40);
+    if(rows.length) tw['類股指數']=rows;
+  }
+  let fxs='';
+  if(fx&&fx.rates){ fxs=JSON.stringify(Object.entries(fx.rates).slice(-5).map(e=>({date:e[0],USDTWD:e[1].TWD}))); }
+  window.__off={tw:Object.keys(tw).length?JSON.stringify(tw):'', fx:fxs};
+  return window.__off;
+}
 
 // ── State ─────────────────────────────────────────────────────────────────────
 let ctx = { tw:'', intl:'' };
 const hStr = () => holdings.map(h=>`${h.ticker}${h.name}`).join('、');
 const ctxStr = d => d.__raw ? d.__raw : JSON.stringify(d);
 
-// ── Phase 1: data gathering WITH web search ───────────────────────────────────
+// ── Phase 1: 取得市場資料（聯網搜尋，或改用公開資料）─────────────────────────
 async function fetchTW(){
-  stepRun('tw'); setLoading('sec-market','🔍 搜尋台股大盤資料...');
+  stepRun('tw'); setLoading('sec-market','🔍 取得台股大盤資料...');
   try {
-    const d = await callJSON([{role:'user',content:
-`請搜尋今日（${todayStr}）台股大盤最新資料，只輸出一個 JSON 物件，格式：
-{"index":{"date":"MM/DD","close":收盤指數,"change":漲跌點數,"changePct":漲跌幅百分比},
+    const off = await getOfficial();
+    const schema=`{"index":{"date":"MM/DD","close":收盤指數,"change":漲跌點數,"changePct":漲跌幅百分比},
 "recent":[{"d":"MM/DD","c":收盤指數}（最近7個交易日，由舊到新）],
-"volume":{"today":今日成交金額億元,"avg5":5日均量億元,"avg20":20日均量億元},
+"volume":{"today":最新一日成交金額（換算成億元）,"avg5":5日平均億元,"avg20":20日平均億元},
 "institutional":{"foreign":外資買賣超億元,"trust":投信買賣超億元,"dealer":自營商買賣超億元},
 "technical":{"rsi":RSI(14)數字,"trend":"多頭或盤整或空頭"},
 "sectors":[{"name":"族群","pct":漲跌幅百分比}（最多6個強弱族群）],
 "summary":"30字內白話總結今日盤勢"}
-買超為正、賣超為負，數字不要加單位或逗號，查不到填 null。`}], true);
+買超為正、賣超為負，數字不要加單位或逗號，無法確定的欄位填 null。`;
+    const build=live=>[{role:'user',content:
+      (live?`請搜尋今日（${todayStr}）台股大盤最新資料，並可參考下方官方資料。`
+           :`你目前無法聯網，請只根據下方證交所官方公開資料整理（資料日期可能是前一個交易日，成交金額單位為元，請換算成億元；日期民國年請轉成 MM/DD）。沒有依據的欄位一律填 null，嚴禁猜測或編造數字。`)
+      +(off.tw?`\n\n【證交所官方資料（原始 JSON）】\n${off.tw}`:'')
+      +`\n\n只輸出一個 JSON 物件，格式：\n`+schema}];
+    const r = await callData(build);
+    const d=r.d;
     ctx.tw = ctxStr(d);
     if(d.__raw){ setHtml('sec-market', md(d.__raw)); }
-    else { setViz('sec-market', renderMarket(d)); setKpi('tw', kpiMarket(d)); }
+    else {
+      const html=renderMarket(d)||'<div class="tip">目前取不到可顯示的大盤資料，請稍後重試。</div>';
+      setViz('sec-market', html+(r.live?'':NOLIVE_NOTE)); setKpi('tw', kpiMarket(d));
+    }
     stepOk('tw');
   } catch(e) {
     stepErr('tw');
@@ -1012,20 +1083,29 @@ async function fetchTW(){
 }
 
 async function fetchIntl(){
-  stepRun('intl'); setLoading('sec-global','🔍 搜尋國際市場資料...');
+  stepRun('intl'); setLoading('sec-global','🔍 取得國際市場資料...');
   try {
-    const d = await callJSON([{role:'user',content:
-`請搜尋最新國際市場資料，只輸出一個 JSON 物件，格式：
-{"us":[{"name":"道瓊","pct":漲跌幅},{"name":"S&P500","pct":漲跌幅},{"name":"那斯達克","pct":漲跌幅},{"name":"費半","pct":漲跌幅}],
+    const off = await getOfficial();
+    const schema=`{"us":[{"name":"道瓊","pct":漲跌幅},{"name":"S&P500","pct":漲跌幅},{"name":"那斯達克","pct":漲跌幅},{"name":"費半","pct":漲跌幅}],
 "fx":{"usdtwd":美元兌台幣匯率,"changePct":漲跌幅百分比},
 "fed":{"rate":"目標利率區間文字","stance":"偏鴿或中性或偏鷹","note":"20字內重點"},
 "geo":{"level":風險等級1到5整數,"note":"25字內重點"},
 "commodities":[{"name":"WTI原油","pct":漲跌幅},{"name":"黃金","pct":漲跌幅},{"name":"DRAM現貨","pct":漲跌幅}],
 "summary":"40字內白話說明對台股的影響"}
-數字不要加單位，查不到填 null。`}], true);
+數字不要加單位，無法確定的欄位填 null。`;
+    const build=live=>[{role:'user',content:
+      (live?`請搜尋最新國際市場資料。`
+           :`你目前無法聯網。只有下方匯率資料可用：fx 請依資料計算（changePct 為最新一筆相對前一筆的漲跌幅%）；us、fed、geo、commodities 沒有依據一律填 null，嚴禁猜測或編造；summary 請寫「資料有限」並以20字內說明匯率變化對台股的可能影響。`)
+      +(off.fx?`\n\n【匯率資料（ECB 參考匯率，USD→TWD）】\n${off.fx}`:'')
+      +`\n\n只輸出一個 JSON 物件，格式：\n`+schema}];
+    const r = await callData(build);
+    const d=r.d;
     ctx.intl = ctxStr(d);
     if(d.__raw){ setHtml('sec-global', md(d.__raw)); }
-    else { setViz('sec-global', renderGlobal(d)); setKpi('intl', kpiGlobal(d)); }
+    else {
+      const html=renderGlobal(d)||'<div class="tip">目前沒有可顯示的國際市場資料。</div>';
+      setViz('sec-global', html+(r.live?'':NOLIVE_NOTE)); setKpi('intl', kpiGlobal(d));
+    }
     stepOk('intl');
   } catch(e) {
     stepErr('intl');
@@ -1078,7 +1158,7 @@ async function analyzeOps(){
 "batches":[{"label":"第一批","pct":資金百分比整數,"cond":"進場條件20字內"},{"label":"第二批","pct":整數,"cond":"條件"},{"label":"第三批","pct":整數,"cond":"條件"}],
 "stopLoss":{"index":大盤停損點位數字或null,"stock":"個股停損比例，例如 -8%","note":"20字內說明"},
 "risks":["風險事件1","風險事件2","風險事件3"],
-"calendar":[{"d":"MM/DD","e":"事件15字內"}（最多4筆）]}
+"calendar":[{"d":"MM/DD","e":"事件15字內"}（最多4筆，沒有把握請回傳空陣列）]}
 batches 的 pct 合計須為100。`}
     ]);
     if(d.__raw){ setHtml('sec-ops', md(d.__raw)); }
@@ -1144,7 +1224,7 @@ async function startAnalysis(){
   btn.innerHTML='<div class="mspin" style="width:15px;height:15px;border-width:2px;"></div> 分析中...';
 
   ctx={tw:'',intl:''};
-  window.__searchOff=false;
+  window.__searchOff=false; window.__off=null;
   initSteps();
   document.getElementById('idleBlock').style.display='none';
   document.getElementById('dashboardSections').style.display='block';
@@ -1158,7 +1238,7 @@ async function startAnalysis(){
   await analyzeAdvisor();
 
   if(window.__searchOff){
-    document.getElementById('pgLabel').textContent='分析完成（⚠️ 此次無法連網搜尋，資料可能不是最新）';
+    document.getElementById('pgLabel').textContent='分析完成（⚠️ 此次未連網搜尋，僅採用證交所／匯率公開資料）';
   }else{
     document.getElementById('pgLabel').textContent='分析完成';
     setTimeout(()=>{ document.getElementById('progressWrap').style.display='none'; }, 1200);
